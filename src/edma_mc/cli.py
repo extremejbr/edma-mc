@@ -20,6 +20,9 @@ def main(argv=None) -> None:
     ap.add_argument("--n-jobs", type=int, help="processos em paralelo (1 = sequencial)")
     ap.add_argument("--saida", help="diretório de saída")
     ap.add_argument("--listar", action="store_true", help="lista cenários e modelos e sai")
+    ap.add_argument("--avaliar", nargs="+", metavar="PASTA",
+                    help="só avalia execuções já gravadas (elegibilidade, comparações e "
+                         "pergunta iv); aceita várias pastas, p. ex. C0–C8 e subconjuntos")
     ap.add_argument("-q", "--quieto", action="store_true", help="só avisos e erros")
     a = ap.parse_args(argv)
 
@@ -32,6 +35,11 @@ def main(argv=None) -> None:
 
     logging.basicConfig(level=logging.WARNING if a.quieto else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s", datefmt="%H:%M:%S")
+
+    if a.avaliar:
+        from .executar import avaliar_execucao
+        avaliar_execucao(*a.avaliar, criterios=config.carregar(a.config)["avaliacao"])
+        return
 
     sobrescritas: dict = {}
     if a.cenarios:

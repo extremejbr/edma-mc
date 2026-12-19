@@ -101,6 +101,35 @@ sequenciais. A execução `20261108_154612_curvas300` refez as curvas com o mét
   iterativa (limiar 10) como diagnóstico e o número de condição da matriz padronizada.
 - **Qui-quadrado:** teste univariado de cada feature com o desfecho, excluindo ausentes par a par.
 - **Spearman:** matriz de correlação por cenário, com ausentes imputados pela moda.
+- **Sobreposição entre as classes:** no espaço de cada cenário, após imputação pela moda e
+  z-score ajustados na amostra completa, a proporção média dos 10 vizinhos mais próximos
+  (distância euclidiana, sem contar o próprio participante) que pertencem à outra classe. Sem
+  relação entre variáveis e desfecho, o valor esperado é 2p(1 − p) = 45,4%. O arquivo traz também
+  o número de perfis distintos de respostas, a porcentagem de participantes com perfil único e em
+  perfis com as duas classes, e o erro mínimo de qualquer classificador que só veja essas
+  variáveis. É descritiva e não participa do treinamento nem da avaliação.
+
+## Elegibilidade e comparação (`avaliacao.py`)
+
+Calculadas sobre as médias e os desvios padrão das 300 repetições, sem testes de hipótese.
+
+1. **Elegibilidade:** Sensibilidade (Recall) + Especificidade ≥ 1,30, Especificidade ≥ 50% e DP do
+   F1-score ≤ 15 p.p. Os limiares foram fixados após a análise preliminar do C0. Modelos
+   inelegíveis continuam nas tabelas e no pior caso, mas não podem ser indicados.
+2. **Comparação no cenário:** melhor modelo = elegível de maior Recall médio, com o F1-score médio
+   como verificação. Outro elegível cujo Recall fica a menos de um DP do melhor tem desempenho
+   semelhante; entre eles, o de menor DP do Recall é a alternativa mais estável. Pior caso =
+   menor Recall e menor F1 entre todos os modelos.
+3. **Comparação entre cenários:** pelo melhor caso, com a mesma regra de um DP. Cenário sem
+   elegível não atende. Perguntas: (i) C0, C1 × C2 e, como complemento, C5 × C6; (ii) C3 × C4 ×
+   C5; (iii) C7 × C8.
+4. **Sensibilidade aos limiares:** para cada critério, com os outros fixos, a faixa de valores em
+   que não mudam os cenários que atendem e o melhor modelo de cada um, e a faixa em que não muda o
+   conjunto de elegíveis. Calculada só sobre C0–C8.
+5. **Pergunta (iv):** regra fixada antes da análise. Um subconjunto é semelhante ao C8 quando o
+   seu melhor caso de Recall fica a menos de um DP do melhor caso do C8. O indicado é o de menor
+   número de itens entre os semelhantes com modelo elegível; empates pelo maior Recall, mais
+   elegíveis e menor DP do Recall. A combinação com os seis itens (idêntica ao C8) fica de fora.
 
 ## Paralelismo e reprodutibilidade
 

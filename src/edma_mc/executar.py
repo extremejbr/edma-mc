@@ -10,7 +10,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import aprendizado, cenarios as cen, diagnosticos, graficos, modelos, relatorios
+from . import (aprendizado, avaliacao, cenarios as cen, diagnosticos, graficos, modelos,
+               relatorios, sobreposicao)
 from .dados import ALVO, gerar_splits, preparar_base, preparar_cenario, resumo_balanceamento
 from .monte_carlo import avaliar_modelos_monte_carlo
 
@@ -86,6 +87,12 @@ def executar(cfg: dict) -> dict:
             corr.round(4).to_csv(base / f"spearman_{nome}.csv", sep=";", decimal=",")
             graficos.correlacao(corr, caminho_base=base / f"spearman_{nome}", mostrar=mostrar)
 
+    if etapas.get("sobreposicao"):
+        tab = sobreposicao.sobreposicao_cenarios(df_base, cenarios, ALVO,
+                                                 cfg["sobreposicao"]["k"])
+        tab.to_csv(base / "sobreposicao.csv", index=False)
+        log.info("Sobreposição entre as classes (%%):\n%s", tab.round(2).to_string(index=False))
+
     # ── Por cenário: t-SNE, Monte Carlo e curvas de aprendizado ──────────────────
     todos = {}
     if not (etapas.get("tsne") or etapas.get("monte_carlo") or etapas.get("curvas_aprendizado")):
@@ -132,11 +139,31 @@ def executar(cfg: dict) -> dict:
     if etapas.get("curvas_aprendizado"):
         _consolidar_curvas(base, consolidacao, ca["n_particoes"] or len(splits), len(splits[0][0]))
 
+    if etapas.get("monte_carlo") and etapas.get("avaliacao"):
+        avaliar_execucao(base, criterios=cfg["avaliacao"])
+
     if cfg.get("salvar_base_analitica"):
         # Contém dados de participantes: nunca versione este arquivo.
         df_base.to_csv(base / f"dataset-socio-vida-{agora}.csv", index=False)
     log.info("Concluído: %s", base)
     return todos
+
+
+def avaliar_execucao(*diretorios, criterios: dict | None = None, destino=None) -> dict:
+    """Elegibilidade, comparações e pergunta (iv) sobre uma ou mais execuções já gravadas.
+
+    Grava em ``<destino>/avaliacao/`` (por padrão, a primeira execução informada).
+    """
+    primeiro = Path(diretorios[0])
+    destino = Path(destino or (primeiro.parent if primeiro.is_file() else primeiro)) / "avaliacao"
+    df = avaliacao.ler_medios(*diretorios)
+    saida = avaliacao.avaliar(df, criterios, save_dir=destino)
+    log.info("Avaliação gravada em %s", destino)
+    log.info("Resumo por cenário:\n%s", saida["resumo_cenarios"][
+        ["Cenario", "Elegíveis", "Maior Sens+Esp"] +
+        [c for c in ("Melhor modelo", "Melhor Recall", "DP Recall")
+         if c in saida["resumo_cenarios"]]].round(4).to_string(index=False))
+    return saida
 
 
 def _figuras_mc(nome_cenario, resultados, save_dir, etapas, mostrar):

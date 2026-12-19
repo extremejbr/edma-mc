@@ -35,6 +35,8 @@ src/edma_mc/
   monte_carlo.py   avaliação nas partições pareadas (paralelizável)
   aprendizado.py   curvas de aprendizado sobre as partições Monte Carlo
   diagnosticos.py  Qui-quadrado, correlação de Spearman, VIF
+  sobreposicao.py  sobreposição entre as classes (kNN e perfis de respostas)
+  avaliacao.py     elegibilidade, comparação de modelos e cenários, pergunta (iv)
   graficos.py      t-SNE, matrizes de confusão, curvas
   relatorios.py    tabelas por cenário e arquivos de reprodutibilidade
   notion.py        publicação opcional no Notion
@@ -125,6 +127,15 @@ execução, para que nenhum erro de codificação vire dado ausente sem aviso.
    edma-mc --listar                                      # cenários e modelos disponíveis
    ```
 
+   Para aplicar só a elegibilidade e as comparações a execuções já gravadas (por exemplo, a
+   dos cenários C0–C8 junto com a dos subconjuntos):
+
+   ```bash
+   edma-mc --avaliar resultados/<execução C0–C8> resultados/<execução C8_*>
+   ```
+
+   O resultado vai para `avaliacao/` dentro da primeira pasta informada.
+
    Para gerar só as curvas de aprendizado e conferi-las contra uma execução Monte Carlo anterior,
    use no `config.yaml` `etapas: {monte_carlo: false, vif: false, tsne: false}` e
    `curva_aprendizado: {referencia_mc: resultados/<execução do Monte Carlo>}`. Se a execução for
@@ -177,6 +188,7 @@ Cada execução cria `resultados/<AAAAMMDD_HHMMSS>_bal_FIT/` com:
 | `fluxo_amostral.csv` | etapas de exclusão (TRIPOD+AI) |
 | `splits_monte_carlo.npz` | índices de treino/teste das 300 partições |
 | `vif/` | VIF por cenário e resumo |
+| `sobreposicao.csv` | por cenário: perfis distintos, % de perfis únicos e em conflito, erro mínimo e proporção de vizinhos (k = 10) da outra classe, com a referência 2p(1 − p) |
 | `<cenário>-tsne.png/.pdf` | projeção t-SNE (ilustrativa) |
 | `<cenário>/metricas_por_repeticao_<cenário>.csv` | métricas e VN/FP/FN/VP de cada repetição |
 | `<cenário>/resultados_medios_<cenário>.csv` | média e DP (%) por modelo |
@@ -187,6 +199,11 @@ Cada execução cria `resultados/<AAAAMMDD_HHMMSS>_bal_FIT/` com:
 | `<cenário>/parciais/` | curva de cada modelo, salva ao terminar (permite retomar) |
 | `curvas_aprendizado_todos_cenarios.csv`, `curvas_gap_300.csv`, `curvas_resumo_por_ponto.csv` | consolidação das curvas |
 | `verificacao_ponto_<n_treino>_vs_mc.csv` | o ponto de treino completo reproduz o Monte Carlo? |
+| `avaliacao/elegibilidade.csv` | Sens.+Esp. e os três critérios de cada modelo × cenário |
+| `avaliacao/resumo_cenarios.csv` | elegíveis, pior caso, melhor caso, verificação pelo F1, modelos semelhantes e alternativa mais estável |
+| `avaliacao/comparacoes.csv` | comparação entre cenários em cada pergunta de pesquisa |
+| `avaliacao/sensibilidade_limiares.csv` | faixa de cada limiar em que as conclusões e os elegíveis não mudam (C0–C8) |
+| `avaliacao/subconjuntos.csv`, `subconjunto_indicado.json`, `sensibilidade_subconjunto.csv` | pergunta (iv): subconjuntos semelhantes ao C8, subconjunto indicado e sua dependência dos limiares |
 
 Os nomes de arquivo e as colunas são os mesmos da versão original em notebook.
 
@@ -211,9 +228,15 @@ Os nomes de arquivo e as colunas são os mesmos da versão original em notebook.
   padrão. A dissertação não aplica testes de hipótese, pois partições e cenários compartilham
   participantes (Nadeau e Bengio, 2003). A "melhor repetição" é descritiva e não estima
   desempenho.
-- **Elegibilidade:** os critérios da dissertação (Sensibilidade + Especificidade ≥ 1,30,
-  Especificidade ≥ 50% e DP do F1-score ≤ 15 p.p.) e a regra de um desvio padrão são aplicados
-  sobre os arquivos `resultados_medios_<cenário>.csv`. O pacote não os aplica automaticamente.
+- **Elegibilidade e comparação** (`avaliacao.py`): Sensibilidade + Especificidade ≥ 1,30,
+  Especificidade ≥ 50% e DP do F1-score ≤ 15 p.p., calculados sobre as médias das 300
+  repetições. O melhor modelo de cada cenário é o elegível de maior Recall médio, com o F1-score
+  como verificação; diferenças menores que um desvio padrão do melhor são descritas como
+  desempenho semelhante. Os cenários são comparados pelo melhor caso, com a mesma regra. O
+  módulo também calcula a faixa de limiares em que as conclusões não mudam e aplica a regra de
+  escolha do subconjunto compacto (pergunta iv).
+- **Sobreposição entre as classes** (`sobreposicao.py`): medida descritiva, que não entra no
+  treinamento nem na avaliação.
 
 Detalhes em [docs/metodologia.md](docs/metodologia.md).
 
@@ -224,6 +247,8 @@ Detalhes em [docs/metodologia.md](docs/metodologia.md).
 | Cenários C0–C8 | `20261105_030600_bal_FIT` | `edma-mc --config config.yaml` |
 | Subconjuntos `C8_*` | `20261105_033459_bal_FIT` | `edma-mc --config config.yaml --cenarios variantes_c8` |
 | Curvas de aprendizado | `20261108_154612_curvas300` | etapa `curvas_aprendizado` (padrão: 300 partições) |
+| Elegibilidade, comparações e pergunta (iv) | tabelas do Capítulo 6 e Apêndices B e C | `edma-mc --avaliar <execução C0–C8> <execução C8_*>` |
+| Sobreposição entre as classes | Seção 6.6 | etapa `sobreposicao` |
 
 As curvas usam as **300** partições e 8 tamanhos de treino igualmente espaçados entre 10% e
 100% do treino (59 a 599 participantes). Cada subamostra é estratificada e sorteada com a

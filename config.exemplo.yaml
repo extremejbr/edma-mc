@@ -45,6 +45,16 @@ etapas:
   matrizes_confusao: true
   curvas_acumuladas: true
   curvas_aprendizado: true        # a etapa mais demorada: 8 frações × 300 partições por modelo
+  sobreposicao: true              # kNN e perfis de respostas por cenário (descritivo)
+  avaliacao: true                 # elegibilidade, comparações e sensibilidade aos limiares
+
+avaliacao:                        # critérios de elegibilidade (Seção 5.9.4 da dissertação)
+  sens_esp_min: 1.30              # Sensibilidade + Especificidade (proporção)
+  esp_min: 50.0                   # Especificidade média mínima (%)
+  dp_f1_max: 15.0                 # desvio padrão máximo do F1-score (p.p.)
+
+sobreposicao:
+  k: 10                           # vizinhos mais próximos
 
 curva_aprendizado:
   n_particoes: null               # null = as mesmas partições do Monte Carlo (300)
