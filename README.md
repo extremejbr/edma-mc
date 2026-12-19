@@ -38,8 +38,8 @@ tests/                           testes com dados sintéticos
 Requer Python 3.10 ou mais recente.
 
 ```bash
-git clone https://github.com/<usuario>/<repositorio>.git
-cd <repositorio>
+git clone https://github.com/extremejbr/edma-mc.git
+cd edma-mc
 python -m venv .venv && source .venv/bin/activate
 pip install -e .            # ou: pip install -e ".[notion,dev]"
 ```
