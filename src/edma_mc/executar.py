@@ -89,7 +89,8 @@ def executar(cfg: dict) -> dict:
 
     if etapas.get("sobreposicao"):
         tab = sobreposicao.sobreposicao_cenarios(df_base, cenarios, ALVO,
-                                                 cfg["sobreposicao"]["k"])
+                                                 cfg["sobreposicao"]["k"],
+                                                 cfg["sobreposicao"].get("modo", "primeira_coluna"))
         tab.to_csv(base / "sobreposicao.csv", index=False)
         log.info("Sobreposição entre as classes (%%):\n%s", tab.round(2).to_string(index=False))
 

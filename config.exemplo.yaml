@@ -55,6 +55,7 @@ avaliacao:                        # critérios de elegibilidade (Seção 5.9.4 d
 
 sobreposicao:
   k: 10                           # vizinhos mais próximos
+  modo: primeira_coluna           # como na dissertação; "estrito" nunca conta o próprio participante
 
 curva_aprendizado:
   n_particoes: null               # null = as mesmas partições do Monte Carlo (300)

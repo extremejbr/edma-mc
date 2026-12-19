@@ -103,7 +103,10 @@ sequenciais. A execução `20261108_154612_curvas300` refez as curvas com o mét
 - **Spearman:** matriz de correlação por cenário, com ausentes imputados pela moda.
 - **Sobreposição entre as classes:** no espaço de cada cenário, após imputação pela moda e
   z-score ajustados na amostra completa, a proporção média dos 10 vizinhos mais próximos
-  (distância euclidiana, sem contar o próprio participante) que pertencem à outra classe. Sem
+  (distância euclidiana) que pertencem à outra classe. Como na dissertação, buscam-se 11
+  vizinhos e descarta-se o primeiro; com perfis repetidos, o primeiro pode ser uma cópia do
+  participante, e o valor fica um pouco abaixo do obtido com `modo: estrito`, que nunca conta o
+  próprio participante (no C1, 39,8% contra 42,5%; nos cenários sem perfis repetidos, iguais). Sem
   relação entre variáveis e desfecho, o valor esperado é 2p(1 − p) = 45,4%. O arquivo traz também
   o número de perfis distintos de respostas, a porcentagem de participantes com perfil único e em
   perfis com as duas classes, e o erro mínimo de qualquer classificador que só veja essas

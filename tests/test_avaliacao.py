@@ -98,6 +98,7 @@ def test_knn_separacao_perfeita_e_referencia():
     y = np.r_[np.zeros(100, int), np.ones(100, int)]
     X = pd.DataFrame({"a": np.r_[rng.normal(-10, 1, 100), rng.normal(10, 1, 100)]})
     assert so.knn_outra_classe(X, y) == 0.0
+    assert so.knn_outra_classe(X, y, modo="estrito") == 0.0
     r = so.sobreposicao_cenario(X, y)
     assert r["knn_ref_sem_estrutura"] == pytest.approx(50.0)
 
@@ -118,3 +119,14 @@ def test_perfis():
     assert p["pct_unicos"] == pytest.approx(20.0)     # só o perfil (2, 3)
     assert p["pct_conflito"] == pytest.approx(40.0)   # perfil (0, 0) tem as duas classes
     assert p["erro_min"] == pytest.approx(20.0)       # 1 erro inevitável em 5
+
+
+def test_modos_iguais_sem_perfis_repetidos_e_diferentes_com():
+    rng = np.random.default_rng(2)
+    y = rng.binomial(1, 0.65, 300)
+    X = pd.DataFrame(rng.normal(size=(300, 4)), columns=list("abcd"))
+    assert so.knn_outra_classe(X, y) == so.knn_outra_classe(X, y, modo="estrito")
+    Xd = pd.DataFrame({"a": rng.integers(0, 3, 300), "b": rng.integers(0, 2, 300)})
+    assert so.knn_outra_classe(Xd, y) != so.knn_outra_classe(Xd, y, modo="estrito")
+    with pytest.raises(ValueError):
+        so.knn_outra_classe(X, y, modo="outro")

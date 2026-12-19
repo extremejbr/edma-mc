@@ -26,7 +26,7 @@ PADRAO: dict = {
     },
     # Elegibilidade (Seção 5.9.4): Sens.+Esp. (proporção), Esp. (%) e DP do F1 (p.p.)
     "avaliacao": {"sens_esp_min": 1.30, "esp_min": 50.0, "dp_f1_max": 15.0},
-    "sobreposicao": {"k": 10},
+    "sobreposicao": {"k": 10, "modo": "primeira_coluna"},   # ou "estrito"
     "curva_aprendizado": {
         "n_particoes": None,          # None = todas as partições do Monte Carlo (300)
         "n_fracoes": 8, "seed": 42,
