@@ -55,8 +55,10 @@ cada cenário. Use-o só para comparação.
 
 ## Curvas de aprendizado
 
-Usam as primeiras 30 partições Monte Carlo e 8 frações do treino (10%–100%), amostradas de forma
-estratificada e aleatória. Os pesos são recalculados em cada subconjunto, e o teste é o da própria
+Usam as 300 partições Monte Carlo e 8 frações do treino igualmente espaçadas entre 10% e 100%
+(59 a 599 participantes). Cada subamostra é estratificada e sorteada com a semente
+42 + 1000r + j, em que r é a partição (a partir de 1) e j, o índice da fração (a partir de 0).
+Assim, a subamostra de cada partição e fração é a mesma para todos os modelos e cenários. Os pesos são recalculados em cada subconjunto, e o teste é o da própria
 partição. As linhas de referência são o F1 do classificador trivial (tudo positivo),
 2p / (1 + p), e a acurácia balanceada do acaso (0,5).
 

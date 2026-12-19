@@ -1,7 +1,7 @@
 """Curvas de aprendizado sobre as partições Monte Carlo.
 
-Para cada uma das primeiras ``n_particoes`` partições, o modelo é treinado em frações
-estratificadas aleatórias do treino da partição (com pesos 'balanced' recalculados
+Para cada uma das primeiras ``n_particoes`` partições (300 na dissertação), o modelo é
+treinado em frações estratificadas aleatórias do treino da partição (com pesos 'balanced' recalculados
 sobre cada subconjunto) e avaliado no próprio subconjunto e no teste da partição.
 """
 
@@ -29,18 +29,23 @@ def _metricas(y_true, y_pred) -> dict:
 
 
 def _tarefas(y, splits, fracoes, n_particoes, seed):
-    """Lista (rep, fração, idx_subconjunto, idx_teste) com as mesmas sementes da
-    implementação sequencial original (um sorteio por fração < 1, em ordem)."""
-    rng = np.random.RandomState(seed)
+    """Lista (rep, fração, idx_subconjunto, idx_teste).
+
+    Cada subamostra usa a semente ``seed + 1000 * rep + j``, com ``rep`` contado a partir
+    de 1 e ``j`` (índice da fração) a partir de 0, como na execução das curvas da
+    dissertação (20261108_154612_curvas300). A subamostra de cada par (partição, fração)
+    não depende das demais, de ``n_particoes`` nem do modelo ou cenário.
+    """
     tarefas = []
     for rep, (idx_tr, idx_te) in enumerate(splits[:n_particoes], start=1):
-        for fr in fracoes:
-            if fr < 1.0:
-                sub, _ = train_test_split(idx_tr, train_size=fr, stratify=y.iloc[idx_tr],
-                                          random_state=rng.randint(1_000_000))
-            else:
+        idx_tr = np.asarray(idx_tr)
+        for j, fr in enumerate(fracoes):
+            if np.isclose(fr, 1.0):
                 sub = idx_tr
-            tarefas.append((rep, fr, sub, idx_te))
+            else:
+                sub, _ = train_test_split(idx_tr, train_size=float(fr), stratify=y.iloc[idx_tr],
+                                          random_state=seed + 1000 * rep + j)
+            tarefas.append((rep, float(fr), sub, idx_te))
     return tarefas
 
 
@@ -57,7 +62,7 @@ def _executar(pipeline, X, y, rep, fr, sub, idx_te):
     return linhas
 
 
-def curva_aprendizado_mc(pipeline, X, y, splits, fracoes=FRACOES_PADRAO, n_particoes: int = 30,
+def curva_aprendizado_mc(pipeline, X, y, splits, fracoes=FRACOES_PADRAO, n_particoes: int = 300,
                          seed: int = 42, n_jobs: int = 1) -> pd.DataFrame:
     """Devolve um DataFrame longo: repeticao, fracao, n_treino, conjunto, metrica, valor."""
     X = X.reset_index(drop=True)
@@ -68,7 +73,7 @@ def curva_aprendizado_mc(pipeline, X, y, splits, fracoes=FRACOES_PADRAO, n_parti
 
 
 def curvas_aprendizado_modelos(X, y, pipelines: dict, splits, fracoes=FRACOES_PADRAO,
-                               n_particoes: int = 30, seed: int = 42,
+                               n_particoes: int = 300, seed: int = 42,
                                n_jobs: int = 1) -> pd.DataFrame:
     todos = []
     for nome, pipeline in pipelines.items():

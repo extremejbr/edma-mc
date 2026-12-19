@@ -46,7 +46,7 @@ etapas:
   curvas_aprendizado: true        # a etapa mais demorada depois do Monte Carlo
 
 curva_aprendizado:
-  n_particoes: 30
+  n_particoes: 300               # 300 = todas as partições, como na dissertação
   n_fracoes: 8
   seed: 42
 

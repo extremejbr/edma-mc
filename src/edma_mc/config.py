@@ -22,7 +22,7 @@ PADRAO: dict = {
         "monte_carlo": True, "matrizes_confusao": True, "curvas_acumuladas": True,
         "curvas_aprendizado": True,
     },
-    "curva_aprendizado": {"n_particoes": 30, "n_fracoes": 8, "seed": 42},
+    "curva_aprendizado": {"n_particoes": 300, "n_fracoes": 8, "seed": 42},
     "vif": {"limiar": 10.0, "protegidas": []},
     "notion": {"ativo": False, "parent_id": None},
     "salvar_base_analitica": False,
