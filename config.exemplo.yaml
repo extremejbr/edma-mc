@@ -1,0 +1,62 @@
+# Copie para config.yaml (ignorado pelo git) e ajuste os caminhos.
+# Qualquer chave omitida usa o valor padrão de src/edma_mc/config.py.
+
+dados:
+  socio:                       # variáveis sociodemográficas + desfecho (miniA08AT)
+    caminho: dados/dataset-socioDemografico-13-01-26-com-todos.csv
+    sep: ","
+    decimal: ","
+  completo:                    # banco original completo (itens do SF-12; deduplicação)
+    caminho: dados/dataset-dados-originais.csv
+    sep: ";"
+    decimal: ","
+  coluna_validacao: a05idade   # deve coincidir linha a linha nos dois arquivos
+
+saida:
+  diretorio: resultados        # cada execução cria <diretorio>/<AAAAMMDD_HHMMSS><sufixo>/
+  sufixo: _bal_FIT
+
+populacao:
+  modo_dedup: registro_completo   # registro_completo | nenhum | subespaco_legado
+  excluir_sem_sf12: true
+  n_esperado: 856                 # interrompe se a população final for diferente (null desliga)
+
+monte_carlo:
+  n_repeticoes: 300
+  test_size: 0.3
+  seed_splits: 20261029
+  n_jobs: -1                      # repetições em paralelo; 1 = sequencial
+
+# Nomes de cenários (C_EAD, C0..C8, C8_04a_04b, ...) e/ou grupos: padrao, variantes_c8, todos
+cenarios: [padrao]
+
+# null = todos. Opções: Random Forest, XGBoost, Decision Tree, Logistic Regression,
+# SVM Gaussiano, SVM Linear, SVM Gaussiano com K-Means, MLP, LightGBM, CatBoost,
+# Gradient Boosting Machine
+modelos: null
+
+etapas:
+  vif: true
+  qui2: false
+  correlacao: false
+  tsne: true
+  monte_carlo: true
+  matrizes_confusao: true
+  curvas_acumuladas: true
+  curvas_aprendizado: true        # a etapa mais demorada depois do Monte Carlo
+
+curva_aprendizado:
+  n_particoes: 30
+  n_fracoes: 8
+  seed: 42
+
+vif:
+  limiar: 10.0
+  protegidas: []
+
+notion:                           # opcional: requer `pip install .[notion]` e NOTION_TOKEN
+  ativo: false
+  parent_id: null                 # URL ou ID da página-mãe
+
+salvar_base_analitica: false      # true grava a população analítica (dados de participantes!)
+mostrar_graficos: false           # true no notebook para exibir as figuras

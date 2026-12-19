@@ -1,0 +1,76 @@
+# Notas metodológicas
+
+## Variáveis
+
+- **Desfecho:** `miniA08AT`, episódio depressivo maior atual (MINI, módulo A).
+  Valores: 1 = presente, 0 = ausente.
+- **Sociodemográficas e clínicas:** 3 numéricas (`a05idade`, `a14qtirm`, `SuicidioFam_num`) e
+  15 binárias (ver `dados.SOCIO_BINARIAS`).
+- **SF-12:** 12 itens, recodificados para o sentido **maior = pior**, conforme a codificação
+  do banco APESM/UCPel. Os itens 6a–6c e 7 estão na escala SF12CAL, com 6 categorias, e os
+  itens 3a, 3b, 4a e 4b como sim/não:
+
+| Itens | Original | Recodificado |
+|---|---|---|
+| SF1201, SF1205 | 1–5 | mantido |
+| SF1202a, SF1202b | 1 dificulta muito, 2 um pouco, 3 não | 3 − x (2, 1, 0) |
+| SF1203a/b, SF1204a/b | 1 sim, 2 não | 1 sim, 0 não |
+| SF1206a (calmo), SF1206b (energia) | 1 todo o tempo … 6 nem um pouco do tempo | x − 1 (0–5) |
+| SF1206c (desanimado) | 1 todo o tempo … 6 nem um pouco do tempo | 6 − x (5–0) |
+| SF1207 (interferência social) | 1 todo o tempo … 6 nem um pouco do tempo | 6 − x (5–0) |
+
+Valores fora dessas faixas interrompem a execução, para que nenhum erro de codificação vire
+dado ausente sem aviso. Todos os modelos padronizam as variáveis (z-score) depois da imputação.
+Por isso, deslocar a codificação de um item (por exemplo, 1–6 em vez de 0–5) não altera nenhum
+resultado. Só a **direção** importa.
+
+## População
+
+Os mesmos critérios valem para todos os cenários:
+
+1. exclusão de quem não tem o desfecho;
+2. `modo_dedup='registro_completo'`: exclusão de registros idênticos em **todas** as colunas do
+   banco original;
+3. `excluir_sem_sf12=True`: exclusão de quem não respondeu nenhum item do SF-12.
+
+O fluxo amostral é salvo em `fluxo_amostral.csv`, para o relato TRIPOD+AI. Na execução da
+dissertação foram 917 → 856 participantes: 61 sem SF-12, prevalência de EDMA de 65,19%.
+
+O modo `subespaco_legado` reproduz o comportamento anterior, que deduplicava X + y no subespaço de
+cada cenário. Use-o só para comparação.
+
+## Validação Monte Carlo
+
+- 300 partições `StratifiedShuffleSplit` (70/30), com semente `20261029`. São geradas **uma vez**
+  e reutilizadas por todos os modelos e cenários. A repetição *i* é a mesma divisão para todos,
+  o que permite testes pareados (Friedman + Nemenyi, Wilcoxon). Os índices ficam em
+  `splits_monte_carlo.npz`.
+- Pré-processamento (imputação pela moda + z-score) ajustado apenas no treino de cada partição.
+- Balanceamento por `sample_weight='balanced'`, calculado no treino de cada partição.
+- Métricas por repetição: acurácia, F1, precisão, recall, especificidade, acurácia balanceada,
+  proporção de positivos previstos e reais, e VN/FP/FN/VP
+  (`metricas_por_repeticao_<cenário>.csv`).
+- "Melhor repetição" é a de maior F1. Ela é descritiva e não deve ser usada como estimativa de
+  desempenho.
+
+## Curvas de aprendizado
+
+Usam as primeiras 30 partições Monte Carlo e 8 frações do treino (10%–100%), amostradas de forma
+estratificada e aleatória. Os pesos são recalculados em cada subconjunto, e o teste é o da própria
+partição. As linhas de referência são o F1 do classificador trivial (tudo positivo),
+2p / (1 + p), e a acurácia balanceada do acaso (0,5).
+
+## Diagnósticos
+
+- **VIF:** com intercepto explícito, só com preditores, sobre `df_base`. Inclui eliminação
+  iterativa (limiar 10) como diagnóstico e o número de condição da matriz padronizada.
+- **Qui-quadrado:** teste univariado de cada feature com o desfecho, excluindo ausentes par a par.
+- **Spearman:** matriz de correlação por cenário, com ausentes imputados pela moda.
+
+## Paralelismo e reprodutibilidade
+
+As repetições são independentes e rodam em paralelo com `joblib` (`monte_carlo.n_jobs`). A
+ordem das partições e as sementes não mudam, e os testes garantem que a saída paralela é igual à
+sequencial. Bibliotecas com paralelismo interno (LightGBM, CatBoost, XGBoost) podem ter diferenças
+de ponto flutuante desprezíveis conforme o número de *threads* disponível. Para reproduzir uma
+execução, use as versões de `requirements.txt` e `n_jobs: 1`.
