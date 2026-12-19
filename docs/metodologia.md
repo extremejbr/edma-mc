@@ -43,8 +43,11 @@ cada cenário. Use-o só para comparação.
 
 - 300 partições `StratifiedShuffleSplit` (70/30), com semente `20261029`. São geradas **uma vez**
   e reutilizadas por todos os modelos e cenários. A repetição *i* é a mesma divisão para todos,
-  o que permite testes pareados (Friedman + Nemenyi, Wilcoxon). Os índices ficam em
+  o que torna equitativa a comparação entre modelos e cenários. Os índices ficam em
   `splits_monte_carlo.npz`.
+- Comparação descritiva, pela média ± DP das 300 repetições e pela regra de um desvio padrão.
+  Não são aplicados testes de hipótese, pois as partições e os cenários compartilham
+  participantes e as repetições não são independentes (Nadeau e Bengio, 2003).
 - Pré-processamento (imputação pela moda + z-score) ajustado apenas no treino de cada partição.
 - Balanceamento por `sample_weight='balanced'`, calculado no treino de cada partição.
 - Métricas por repetição: acurácia, F1, precisão, recall, especificidade, acurácia balanceada,

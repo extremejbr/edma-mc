@@ -2,8 +2,10 @@
 
 A função não sorteia partições: recebe a lista ``splits`` gerada uma única vez com
 semente fixa. Assim, a repetição *i* é a mesma divisão treino/teste para todos os
-modelos e cenários, e as métricas por repetição admitem testes pareados
-(Friedman + Nemenyi, Wilcoxon).
+modelos e cenários, o que torna equitativa a comparação descritiva (média ± DP das
+repetições e regra de um desvio padrão). Não são aplicados testes de hipótese: as
+partições e os cenários compartilham participantes, e as repetições não são
+independentes (Nadeau e Bengio, 2003).
 
 As repetições são independentes e podem rodar em paralelo (``n_jobs``) sem alterar
 a ordem nem as sementes; a saída é a mesma da execução sequencial.
