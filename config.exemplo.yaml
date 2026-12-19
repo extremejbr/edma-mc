@@ -15,6 +15,7 @@ dados:
 saida:
   diretorio: resultados        # cada execução cria <diretorio>/<AAAAMMDD_HHMMSS><sufixo>/
   sufixo: _bal_FIT
+  retomar_de: null             # nome da pasta de uma execução interrompida, para continuar nela
 
 populacao:
   modo_dedup: registro_completo   # registro_completo | nenhum | subespaco_legado
@@ -43,12 +44,14 @@ etapas:
   monte_carlo: true
   matrizes_confusao: true
   curvas_acumuladas: true
-  curvas_aprendizado: true        # a etapa mais demorada depois do Monte Carlo
+  curvas_aprendizado: true        # a etapa mais demorada: 8 frações × 300 partições por modelo
 
 curva_aprendizado:
-  n_particoes: 300               # 300 = todas as partições, como na dissertação
-  n_fracoes: 8
-  seed: 42
+  n_particoes: null               # null = as mesmas partições do Monte Carlo (300)
+  n_fracoes: 8                    # frações do treino entre 10% e 100%
+  seed: 42                        # semente da subamostra (r, j) = seed + 1000·r + j
+  modelos_sequenciais: [XGBoost, LightGBM, CatBoost]   # paralelismo interno: partições em sequência
+  referencia_mc: null             # pasta de uma execução Monte Carlo anterior, para verificação
 
 vif:
   limiar: 10.0

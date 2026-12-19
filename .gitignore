@@ -7,8 +7,9 @@ dados/
 resultados/
 config.yaml
 
-# Notebook original (contém saídas com dados) e metadados do Windows
-dataset_transtornos_humor_*.ipynb
+# Notebooks de trabalho na raiz (podem conter saídas com dados) e metadados do Windows.
+# O notebook versionado fica em notebooks/.
+/*.ipynb
 *:Zone.Identifier
 
 # Python

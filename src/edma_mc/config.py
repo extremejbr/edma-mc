@@ -12,7 +12,8 @@ PADRAO: dict = {
         "completo": {"caminho": "dados/dataset-dados-originais.csv", "sep": ";", "decimal": ","},
         "coluna_validacao": "a05idade",
     },
-    "saida": {"diretorio": "resultados", "sufixo": "_bal_FIT"},
+    "saida": {"diretorio": "resultados", "sufixo": "_bal_FIT",
+              "retomar_de": None},      # nome da pasta de uma execução interrompida
     "populacao": {"modo_dedup": "registro_completo", "excluir_sem_sf12": True, "n_esperado": None},
     "monte_carlo": {"n_repeticoes": 300, "test_size": 0.3, "seed_splits": 20261029, "n_jobs": -1},
     "cenarios": ["padrao"],
@@ -22,7 +23,12 @@ PADRAO: dict = {
         "monte_carlo": True, "matrizes_confusao": True, "curvas_acumuladas": True,
         "curvas_aprendizado": True,
     },
-    "curva_aprendizado": {"n_particoes": 300, "n_fracoes": 8, "seed": 42},
+    "curva_aprendizado": {
+        "n_particoes": None,          # None = todas as partições do Monte Carlo (300)
+        "n_fracoes": 8, "seed": 42,
+        "modelos_sequenciais": ["XGBoost", "LightGBM", "CatBoost"],
+        "referencia_mc": None,        # pasta de uma execução Monte Carlo anterior, para verificação
+    },
     "vif": {"limiar": 10.0, "protegidas": []},
     "notion": {"ativo": False, "parent_id": None},
     "salvar_base_analitica": False,

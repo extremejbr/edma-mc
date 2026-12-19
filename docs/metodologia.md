@@ -55,12 +55,42 @@ cada cenário. Use-o só para comparação.
 
 ## Curvas de aprendizado
 
-Usam as 300 partições Monte Carlo e 8 frações do treino igualmente espaçadas entre 10% e 100%
-(59 a 599 participantes). Cada subamostra é estratificada e sorteada com a semente
-42 + 1000r + j, em que r é a partição (a partir de 1) e j, o índice da fração (a partir de 0).
-Assim, a subamostra de cada partição e fração é a mesma para todos os modelos e cenários. Os pesos são recalculados em cada subconjunto, e o teste é o da própria
-partição. As linhas de referência são o F1 do classificador trivial (tudo positivo),
-2p / (1 + p), e a acurácia balanceada do acaso (0,5).
+Usam as **mesmas 300 partições** do Monte Carlo e 8 frações do treino igualmente espaçadas entre
+10% e 100% (59 a 599 participantes). Para cada
+partição *r* e fração *f* (de índice *j*):
+
+- *f* < 1: subamostra estratificada do treino da partição, com semente `42 + 1000·r + j`. A
+  subamostra (*r*, *f*) é a mesma para todos os modelos e cenários (pareada) e não depende da
+  ordem de execução nem do paralelismo;
+- *f* = 1: treino completo da partição, isto é, exatamente o ajuste do Monte Carlo na repetição
+  *r*.
+
+Os pesos `balanced` são recalculados em cada subconjunto. O modelo é avaliado no próprio
+subconjunto e no teste da partição (257 amostras). As linhas de referência são o F1 do
+classificador trivial (tudo positivo), 2p / (1 + p), e a acurácia balanceada do acaso (0,5).
+
+**Verificação.** No ponto *f* = 1, as métricas de teste devem coincidir com
+`metricas_por_repeticao_<cenário>.csv` (diferença de até ~1e-12). O resultado fica em
+`verificacao_ponto_<n_treino>_vs_mc.csv`. A comparação é feita com o Monte Carlo da própria
+execução e, se `curva_aprendizado.referencia_mc` estiver definido, também com uma execução
+anterior. Nesse caso, as partições são conferidas contra o `splits_monte_carlo.npz` dela, e a
+execução para se forem diferentes.
+
+**Consolidação.** `curvas_gap_300.csv` traz treino, teste e diferença (em %) no ponto *f* = 1.
+`curvas_resumo_por_ponto.csv` traz média, dp e percentis 2,5–97,5 entre partições para cada ponto.
+Os percentis descrevem a dispersão entre partições e **não** são um IC 95% da média, porque as
+partições se sobrepõem e não são independentes.
+
+**Execução.** As partições rodam em paralelo. XGBoost, LightGBM e CatBoost já usam todos os
+núcleos internamente, então rodam as partições em sequência
+(`curva_aprendizado.modelos_sequenciais`); isso muda só o tempo. Ao terminar cada cenário × modelo,
+a curva é salva em `<cenário>/parciais/`. Para continuar uma execução interrompida, use
+`saida.retomar_de`. Na execução da dissertação (9 cenários × 11 modelos, 8 núcleos), as curvas
+levaram 3,7 h; o CatBoost respondeu por 55% desse tempo.
+
+Na execução `20261105_030600_bal_FIT` as curvas usaram só as 30 primeiras partições, com sementes
+sequenciais. A execução `20261108_154612_curvas300` refez as curvas com o método acima, e o ponto
+*f* = 1 reproduziu o Monte Carlo nas 99 combinações de cenário × modelo.
 
 ## Diagnósticos
 

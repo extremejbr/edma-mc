@@ -84,7 +84,7 @@ def salvar_tabelas_cenario(nome_cenario: str, resultados: dict[str, ResultadoMod
 def _versoes() -> dict:
     import importlib.metadata as md
     versoes = {"python": sys.version.split()[0]}
-    for pacote in ("scikit-learn", "xgboost", "lightgbm", "catboost", "numpy", "pandas"):
+    for pacote in ("scikit-learn", "xgboost", "lightgbm", "catboost", "numpy", "pandas", "joblib"):
         try:
             versoes[pacote] = md.version(pacote)
         except md.PackageNotFoundError:
@@ -113,8 +113,13 @@ def salvar_reprodutibilidade(base: Path, execucao: str, cfg: dict, fluxo: pd.Dat
         "modelos": modelos,
         "cenarios": cenarios,
         "versoes": _versoes(),
-        "curva_aprendizado": {"n_particoes": ca["n_particoes"], "fracoes": ca["n_fracoes"],
-                              "seed": ca["seed"]},
+        "curva_aprendizado": {
+            "n_particoes": ca["n_particoes"] or mc["n_repeticoes"],
+            "fracoes": [float(x) for x in np.linspace(0.1, 1.0, ca["n_fracoes"])],
+            "seed_subamostras": f"{ca['seed']} + 1000*repeticao + indice_fracao",
+            "sample_weight": "balanced, calculado no y de cada subconjunto",
+            "referencia_mc": ca.get("referencia_mc"),
+        },
         "n_jobs": mc.get("n_jobs", 1),
     }
     with open(base / "configuracao_execucao.json", "w", encoding="utf-8") as f:

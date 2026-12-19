@@ -125,6 +125,12 @@ execução, para que nenhum erro de codificação vire dado ausente sem aviso.
    edma-mc --listar                                      # cenários e modelos disponíveis
    ```
 
+   Para gerar só as curvas de aprendizado e conferi-las contra uma execução Monte Carlo anterior,
+   use no `config.yaml` `etapas: {monte_carlo: false, vif: false, tsne: false}` e
+   `curva_aprendizado: {referencia_mc: resultados/<execução do Monte Carlo>}`. Se a execução for
+   interrompida, rode de novo com `saida: {retomar_de: <pasta da execução>}`: os modelos já
+   concluídos são reaproveitados.
+
 No Google Colab, use `notebooks/executar_colab.ipynb`.
 
 Também é possível usar o código como biblioteca:
@@ -176,7 +182,11 @@ Cada execução cria `resultados/<AAAAMMDD_HHMMSS>_bal_FIT/` com:
 | `<cenário>/resultados_medios_<cenário>.csv` | média e DP (%) por modelo |
 | `<cenário>/melhor_repeticao_<cenário>.csv` | repetição de maior F1 por modelo (descritiva) |
 | `<cenário>/<modelo>-matriz-media.png`, `-matriz-confusao.png` | matrizes de confusão |
-| `<cenário>/<modelo>-curva-acumulada.png`, `-curva-aprendizado.png`, `curvas_aprendizado.csv` | curvas |
+| `<cenário>/<modelo>-curva-acumulada.png` | média acumulada das métricas ao longo das repetições |
+| `<cenário>/<modelo>-curva-aprendizado.png/.pdf`, `curvas_aprendizado.csv` | curvas de aprendizado nas 300 partições |
+| `<cenário>/parciais/` | curva de cada modelo, salva ao terminar (permite retomar) |
+| `curvas_aprendizado_todos_cenarios.csv`, `curvas_gap_300.csv`, `curvas_resumo_por_ponto.csv` | consolidação das curvas |
+| `verificacao_ponto_<n_treino>_vs_mc.csv` | o ponto de treino completo reproduz o Monte Carlo? |
 
 Os nomes de arquivo e as colunas são os mesmos da versão original em notebook.
 
@@ -236,7 +246,10 @@ pytest
 
 Os testes usam dados sintéticos. Eles verificam a recodificação, o fluxo amostral, os 11 modelos e
 a equivalência com o laço original do notebook. Também verificam que a execução paralela dá o
-mesmo resultado que a sequencial e rodam uma execução completa de ponta a ponta.
+mesmo resultado que a sequencial e rodam uma execução completa de ponta a ponta. Nas curvas de
+aprendizado, os testes conferem que as subamostras são pareadas entre modelos, que o ponto de
+treino completo reproduz o Monte Carlo, que a retomada reaproveita só checkpoints compatíveis e
+que uma retomada com partições diferentes é recusada.
 
 ## Como citar
 

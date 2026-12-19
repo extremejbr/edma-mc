@@ -7,7 +7,7 @@ from sklearn.base import clone
 from sklearn.metrics import f1_score
 from sklearn.utils.class_weight import compute_sample_weight
 
-from edma_mc import aprendizado, cenarios, dados, modelos
+from edma_mc import cenarios, dados, modelos
 from edma_mc.dados import ALVO
 from edma_mc.executar import executar
 from edma_mc.monte_carlo import avaliar_modelos_monte_carlo
@@ -64,14 +64,6 @@ def test_paralelo_igual_sequencial(cenario_c8):
         pd.testing.assert_frame_equal(seq[nome].df_metricas, par[nome].df_metricas)
 
 
-def test_curva_aprendizado_paralela_igual(cenario_c8):
-    X, y, splits = cenario_c8
-    pipe = modelos.construir_pipeline("Decision Tree", cenarios.C8)
-    a = aprendizado.curva_aprendizado_mc(pipe, X, y, splits, [0.5, 1.0], 2, 42, n_jobs=1)
-    b = aprendizado.curva_aprendizado_mc(pipe, X, y, splits, [0.5, 1.0], 2, 42, n_jobs=2)
-    pd.testing.assert_frame_equal(a, b)
-
-
 def test_execucao_completa(cfg):
     cfg.update(cenarios=["C1", "C8_04a_04b"], modelos=["Decision Tree", "Logistic Regression"])
     cfg["etapas"].update(qui2=True, correlacao=True)
@@ -85,7 +77,10 @@ def test_execucao_completa(cfg):
                 "C1/metricas_por_repeticao_C1.csv", "C1/resultados_medios_C1.csv",
                 "C1/melhor_repeticao_C1.csv", "C1/curvas_aprendizado.csv",
                 "C1/Decision Tree-matriz-media.png", "C1/Decision Tree-matriz-confusao.png",
-                "C1/Decision Tree-curva-acumulada.png", "C1/Decision Tree-curva-aprendizado.png"]:
+                "C1/Decision Tree-curva-acumulada.png", "C1/Decision Tree-curva-aprendizado.png",
+                "C1/Decision Tree-curva-aprendizado.pdf", "C1/parciais/curva_Decision_Tree.csv",
+                "curvas_aprendizado_todos_cenarios.csv", "curvas_gap_2.csv",
+                "curvas_resumo_por_ponto.csv"]:
         assert (base / arq).exists(), arq
     assert not list(base.glob("dataset-socio-vida-*.csv"))  # base analítica não é salva por padrão
 

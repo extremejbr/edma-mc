@@ -25,10 +25,12 @@ DPI = 300
 def _finalizar(fig, caminho: str | os.PathLike | None, formatos=("png",), mostrar=False):
     if caminho is not None:
         caminho = Path(caminho)
+        if caminho.suffix.lower() in (".png", ".pdf", ".svg"):
+            caminho = caminho.with_suffix("")
         caminho.parent.mkdir(parents=True, exist_ok=True)
         for fmt in formatos:
-            destino = caminho if caminho.suffix == f".{fmt}" else caminho.with_name(f"{caminho.name}.{fmt}")
-            fig.savefig(destino, dpi=DPI if fmt == "png" else None, bbox_inches="tight")
+            fig.savefig(caminho.with_name(f"{caminho.name}.{fmt}"),
+                        dpi=DPI if fmt == "png" else None, bbox_inches="tight")
     if mostrar:
         plt.show()
     plt.close(fig)
@@ -95,7 +97,7 @@ def curva_acumulada(df_metricas: pd.DataFrame, nome_modelo, caminho=None,
 
 
 def curva_aprendizado(d: pd.DataFrame, nome_modelo, prevalencia, n_particoes, caminho=None,
-                      metricas=("f1", "balanced_accuracy"), mostrar=False):
+                      nome_cenario=None, metricas=("f1", "balanced_accuracy"), mostrar=False):
     """Média ± dp por tamanho de treino, com a referência do classificador trivial."""
     f1_trivial = 2 * prevalencia / (1 + prevalencia)   # F1 de prever sempre positivo
     g = d.groupby(["metrica", "conjunto", "n_treino"]).valor.agg(["mean", "std"]).reset_index()
@@ -116,9 +118,10 @@ def curva_aprendizado(d: pd.DataFrame, nome_modelo, prevalencia, n_particoes, ca
         ax.set_ylabel(met)
         ax.grid(True, alpha=0.3)
         ax.legend(fontsize=8)
-    fig.suptitle(f"Curva de aprendizado — {nome_modelo} ({n_particoes} partições MC; média ± dp)")
+    rotulo = f"{nome_cenario} — {nome_modelo}" if nome_cenario else nome_modelo
+    fig.suptitle(f"Curva de aprendizado — {rotulo} ({n_particoes} partições MC; média ± dp)")
     fig.tight_layout()
-    _finalizar(fig, caminho, mostrar=mostrar)
+    _finalizar(fig, caminho, ("png", "pdf"), mostrar)
 
 
 def qui2(resultados: pd.DataFrame, nome_cenario, alpha=0.05, top_n=50, caminho_base=None,

@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 from . import aprendizado, cenarios as cen, diagnosticos, graficos, modelos, relatorios
 from .dados import ALVO, gerar_splits, preparar_base, preparar_cenario, resumo_balanceamento
@@ -16,22 +17,35 @@ from .monte_carlo import avaliar_modelos_monte_carlo
 log = logging.getLogger(__name__)
 
 
+def _conferir_splits(arq: Path, splits, origem: str) -> None:
+    """Interrompe se as partições diferirem das salvas em ``arq``."""
+    ref = np.load(arq)
+    iguais = (np.array_equal(ref["treino"], np.array([s[0] for s in splits])) and
+              np.array_equal(ref["teste"], np.array([s[1] for s in splits])))
+    if not iguais:
+        raise ValueError(f"As partições diferem das de {origem} ({arq}). Não prossiga.")
+    log.info("Partições idênticas às de %s.", origem)
+
+
 def executar(cfg: dict) -> dict:
     """Executa todas as etapas configuradas. Devolve os resultados por cenário."""
     warnings.filterwarnings("ignore", category=UserWarning)
     warnings.filterwarnings("ignore", category=DeprecationWarning)
 
-    etapas, mc = cfg["etapas"], cfg["monte_carlo"]
+    etapas, mc, ca = cfg["etapas"], cfg["monte_carlo"], cfg["curva_aprendizado"]
     mostrar = cfg.get("mostrar_graficos", False)
     n_jobs = mc.get("n_jobs", 1)
     cenarios = cen.selecionar(cfg["cenarios"])
     nomes_modelos = cfg.get("modelos") or modelos.MODELOS
 
     agora = datetime.now().strftime("%Y%m%d_%H%M%S")
-    execucao = agora + cfg["saida"].get("sufixo", "")
+    retomar = cfg["saida"].get("retomar_de")
+    execucao = retomar or agora + cfg["saida"].get("sufixo", "")
     base = Path(cfg["saida"]["diretorio"]) / execucao
+    if retomar and not base.is_dir():
+        raise FileNotFoundError(f"Execução a retomar não encontrada: {base}")
     base.mkdir(parents=True, exist_ok=True)
-    log.info("Saída: %s", base)
+    log.info("Saída: %s%s", base, " (retomada)" if retomar else "")
 
     # ── População e partições (uma vez para todos os cenários) ──────────────────
     _, _, pop = preparar_base(cfg)
@@ -40,6 +54,16 @@ def executar(cfg: dict) -> dict:
     splits = gerar_splits(df_base[ALVO], **kw_splits)
     log.info("%d partições | treino = %d | teste = %d | semente = %d",
              len(splits), len(splits[0][0]), len(splits[0][1]), mc["seed_splits"])
+
+    if retomar and (base / "splits_monte_carlo.npz").exists():
+        _conferir_splits(base / "splits_monte_carlo.npz", splits, "a execução retomada")
+    ref_mc = Path(ca["referencia_mc"]) if ca.get("referencia_mc") else None
+    if ref_mc is not None:
+        if (ref_mc / "splits_monte_carlo.npz").exists():
+            _conferir_splits(ref_mc / "splits_monte_carlo.npz", splits, "a execução de referência")
+        else:
+            log.warning("%s/splits_monte_carlo.npz não encontrado: a equivalência será verificada "
+                        "só pela reprodução das métricas no ponto f = 1.", ref_mc)
 
     relatorios.salvar_reprodutibilidade(
         base, execucao, cfg, pop.fluxo, splits, len(df_base), df_base[ALVO].mean(),
@@ -62,10 +86,15 @@ def executar(cfg: dict) -> dict:
             corr.round(4).to_csv(base / f"spearman_{nome}.csv", sep=";", decimal=",")
             graficos.correlacao(corr, caminho_base=base / f"spearman_{nome}", mostrar=mostrar)
 
-    # ── Monte Carlo por cenário ──────────────────────────────────────────────────
+    # ── Por cenário: t-SNE, Monte Carlo e curvas de aprendizado ──────────────────
     todos = {}
-    if not etapas.get("monte_carlo"):
+    if not (etapas.get("tsne") or etapas.get("monte_carlo") or etapas.get("curvas_aprendizado")):
         return todos
+
+    consolidacao = {"gap": [], "resumo": [], "verificacao": []}
+    arq_todas = base / "curvas_aprendizado_todos_cenarios.csv"
+    if etapas.get("curvas_aprendizado") and arq_todas.exists():
+        arq_todas.unlink()   # reescrito a cada execução (inclusive na retomada)
 
     for nome_cenario, features in cenarios.items():
         log.info("=" * 60)
@@ -73,57 +102,109 @@ def executar(cfg: dict) -> dict:
         X, y, splits_c = preparar_cenario(df_base, features, splits, ALVO,
                                           cfg["populacao"]["modo_dedup"], **kw_splits)
         log.info(resumo_balanceamento(y))
+        save_dir = base / nome_cenario
+        save_dir.mkdir(parents=True, exist_ok=True)
+        dados_c = {"features": features, "X": X, "y": y, "splits": splits_c, "save_dir": save_dir}
+        todos[nome_cenario] = dados_c
 
         if etapas.get("tsne"):
             graficos.tsne(nome_cenario, X, y, caminho_base=base / f"{nome_cenario}-tsne",
                           mostrar=mostrar)
 
         pipelines = modelos.construir_pipelines(features, nomes_modelos)
-        resultados = avaliar_modelos_monte_carlo(X, y, pipelines, splits_c, n_jobs=n_jobs)
+        dados_c["pipelines"] = pipelines
 
-        save_dir = base / nome_cenario
-        tabelas = relatorios.salvar_tabelas_cenario(nome_cenario, resultados, save_dir)
-        log.info("Resultados médios (%%):\n%s",
-                 tabelas["medios"].merge(tabelas["extra"], on="Modelo").to_string(index=False))
-
-        for nome_modelo, r in resultados.items():
-            if etapas.get("matrizes_confusao"):
-                graficos.matriz_confusao_media(
-                    r.medias_finais["media_matriz_confusao"], f"{nome_cenario}_{nome_modelo}",
-                    save_dir / f"{nome_modelo}-matriz-media.png", mostrar)
-                b = r.melhor_repeticao
-                graficos.matriz_confusao(
-                    b["y_true"], b["y_pred"], f"{nome_cenario}_{nome_modelo}_melhor",
-                    save_dir / f"{nome_modelo}-matriz-confusao.png", mostrar)
-            if etapas.get("curvas_acumuladas"):
-                graficos.curva_acumulada(r.df_metricas, nome_modelo,
-                                         save_dir / f"{nome_modelo}-curva-acumulada.png",
-                                         mostrar=mostrar)
+        if etapas.get("monte_carlo"):
+            resultados = avaliar_modelos_monte_carlo(X, y, pipelines, splits_c, n_jobs=n_jobs)
+            tabelas = relatorios.salvar_tabelas_cenario(nome_cenario, resultados, save_dir)
+            dados_c.update(resultados=resultados, tabelas=tabelas)
+            log.info("Resultados médios (%%):\n%s",
+                     tabelas["medios"].merge(tabelas["extra"], on="Modelo").to_string(index=False))
+            _figuras_mc(nome_cenario, resultados, save_dir, etapas, mostrar)
 
         if etapas.get("curvas_aprendizado"):
-            ca = cfg["curva_aprendizado"]
-            fracoes = np.linspace(0.1, 1.0, ca["n_fracoes"])
-            curvas = aprendizado.curvas_aprendizado_modelos(
-                X, y, pipelines, splits_c, fracoes, ca["n_particoes"], ca["seed"], n_jobs)
-            curvas.to_csv(save_dir / "curvas_aprendizado.csv", index=False)
-            for nome_modelo, d in curvas.groupby("Modelo", sort=False):
-                graficos.curva_aprendizado(d, nome_modelo, float(y.mean()), ca["n_particoes"],
-                                           save_dir / f"{nome_modelo}-curva-aprendizado.png",
-                                           mostrar=mostrar)
+            _curvas_cenario(nome_cenario, dados_c, cfg, n_jobs, ref_mc, arq_todas,
+                            consolidacao, mostrar)
 
-        todos[nome_cenario] = {"resultados": resultados, "features": features, "X": X, "y": y,
-                               "pipelines": pipelines, "splits": splits_c, "tabelas": tabelas,
-                               "save_dir": save_dir}
+        if etapas.get("monte_carlo") and cfg["notion"].get("ativo"):
+            _publicar_notion(cfg, nome_cenario, dados_c, agora, len(df_base), nomes_modelos)
 
-        if cfg["notion"].get("ativo"):
-            _publicar_notion(cfg, nome_cenario, todos[nome_cenario], agora, len(df_base),
-                             nomes_modelos)
+    if etapas.get("curvas_aprendizado"):
+        _consolidar_curvas(base, consolidacao, ca["n_particoes"] or len(splits), len(splits[0][0]))
 
     if cfg.get("salvar_base_analitica"):
         # Contém dados de participantes: nunca versione este arquivo.
         df_base.to_csv(base / f"dataset-socio-vida-{agora}.csv", index=False)
     log.info("Concluído: %s", base)
     return todos
+
+
+def _figuras_mc(nome_cenario, resultados, save_dir, etapas, mostrar):
+    for nome_modelo, r in resultados.items():
+        if etapas.get("matrizes_confusao"):
+            graficos.matriz_confusao_media(
+                r.medias_finais["media_matriz_confusao"], f"{nome_cenario}_{nome_modelo}",
+                save_dir / f"{nome_modelo}-matriz-media.png", mostrar)
+            b = r.melhor_repeticao
+            graficos.matriz_confusao(
+                b["y_true"], b["y_pred"], f"{nome_cenario}_{nome_modelo}_melhor",
+                save_dir / f"{nome_modelo}-matriz-confusao.png", mostrar)
+        if etapas.get("curvas_acumuladas"):
+            graficos.curva_acumulada(r.df_metricas, nome_modelo,
+                                     save_dir / f"{nome_modelo}-curva-acumulada.png",
+                                     mostrar=mostrar)
+
+
+def _curvas_cenario(nome_cenario, dados_c, cfg, n_jobs, ref_mc, arq_todas, consolidacao, mostrar):
+    ca = cfg["curva_aprendizado"]
+    save_dir, X, y = dados_c["save_dir"], dados_c["X"], dados_c["y"]
+    splits_curva = dados_c["splits"][: ca["n_particoes"] or None]
+    fracoes = np.linspace(0.1, 1.0, ca["n_fracoes"])
+
+    curvas = aprendizado.curvas_aprendizado_modelos(
+        X, y, dados_c["pipelines"], splits_curva, fracoes, ca["seed"], n_jobs,
+        ca.get("modelos_sequenciais"), dir_parciais=save_dir / "parciais")
+    curvas.to_csv(save_dir / "curvas_aprendizado.csv", index=False)
+    for nome_modelo, d in curvas.groupby("Modelo", sort=False):
+        graficos.curva_aprendizado(d, nome_modelo, float(y.mean()), len(splits_curva),
+                                   save_dir / f"{nome_modelo}-curva-aprendizado",
+                                   nome_cenario=nome_cenario, mostrar=mostrar)
+
+    # Verificação do ponto f = 1 contra o Monte Carlo (desta execução e/ou da referência)
+    fontes = []
+    if "resultados" in dados_c:
+        fontes.append(("esta execução", relatorios.metricas_longas(nome_cenario, dados_c["resultados"])))
+    if ref_mc is not None:
+        arq_ref = ref_mc / nome_cenario / f"metricas_por_repeticao_{nome_cenario}.csv"
+        if arq_ref.exists():
+            fontes.append((str(ref_mc), pd.read_csv(arq_ref)))
+        else:
+            log.warning("%s: referência não encontrada (%s)", nome_cenario, arq_ref)
+    for origem, metricas_mc in fontes:
+        v = aprendizado.verificar_contra_mc(curvas, metricas_mc, nome_cenario)
+        v.insert(1, "Referencia", origem)
+        consolidacao["verificacao"].append(v)
+        if not v["reproduz_mc"].all():
+            log.warning("%s: o ponto f = 1 NÃO reproduz o Monte Carlo de %s para %s",
+                        nome_cenario, origem, list(v.loc[~v.reproduz_mc, "Modelo"]))
+
+    todas = curvas.assign(Cenario=nome_cenario)
+    todas.to_csv(arq_todas, mode="a", header=not arq_todas.exists(), index=False)
+    consolidacao["gap"].append(aprendizado.tabela_gap(todas))
+    consolidacao["resumo"].append(aprendizado.resumo_por_ponto(todas))
+
+
+def _consolidar_curvas(base: Path, consolidacao: dict, n_particoes: int, n_treino: int) -> None:
+    if consolidacao["gap"]:
+        pd.concat(consolidacao["gap"], ignore_index=True).to_csv(
+            base / f"curvas_gap_{n_particoes}.csv", index=False)
+        pd.concat(consolidacao["resumo"], ignore_index=True).to_csv(
+            base / "curvas_resumo_por_ponto.csv", index=False)
+    if consolidacao["verificacao"]:
+        verif = pd.concat(consolidacao["verificacao"], ignore_index=True)
+        verif.to_csv(base / f"verificacao_ponto_{n_treino}_vs_mc.csv", index=False)
+        log.info("Ponto f = 1 reproduz o Monte Carlo em todos os casos: %s",
+                 bool(verif["reproduz_mc"].all()))
 
 
 def _publicar_notion(cfg, nome_cenario, dados, agora, n_pop, nomes_modelos):
